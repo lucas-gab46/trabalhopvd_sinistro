@@ -2,8 +2,8 @@
 
 Dashboard interativa feita com o **Quarto CLI** (Quarto Dashboards + Observable JS + Observable Plot) para analisar frequência, severidade e sinistralidade de uma carteira de seguro de automóvel.
 
-- 🔗 **Dashboard publicada:** _(cole aqui o link do GitHub Pages depois de publicar)_
-- 💻 **Repositório:** _(cole aqui o link do repositório)_
+- 🔗 **Dashboard publicada:** _
+- 💻 **Repositório:** _
 
 ---
 
