@@ -1,0 +1,682 @@
+---
+title: "Sinistros em Seguro de Automóvel"
+subtitle: "Frequência, severidade e sinistralidade da carteira (apólices iniciadas em 2022–2024)"
+lang: pt
+format:
+  dashboard:
+    theme: [cosmo, custom.scss]
+    scrolling: true
+    nav-buttons: []
+---
+
+```{ojs}
+//| echo: false
+//| output: false
+raw = FileAttachment("sinistro_auto.csv").csv({typed: true})
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+tema = {
+  return {
+    azul: "#257de0",
+    azulClaro: "#9dc8f7",
+    tinta: "#191919",
+    tinta2: "#666666",
+    seq: ["#cce3fd", "#0e3d7e"]
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+fmt = {
+  const nf = (o) => new Intl.NumberFormat("pt-BR", o);
+  const pct1 = nf({style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1});
+  const int = nf({maximumFractionDigits: 0});
+  const brl0 = nf({style: "currency", currency: "BRL", maximumFractionDigits: 0});
+  const brlc = nf({style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1});
+  const dec1 = nf({maximumFractionDigits: 1});
+  const dec2 = nf({minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const ok = (x) => Number.isFinite(x);
+  return {
+    pct: (x) => ok(x) ? pct1.format(x) : "—",
+    int: (x) => ok(x) ? int.format(x) : "—",
+    brl: (x) => ok(x) ? brl0.format(x) : "—",
+    brlc: (x) => ok(x) ? brlc.format(x) : "—",
+    vezes: (x) => ok(x) ? (x < 1.5 ? dec2 : dec1).format(x) + "×" : "—"
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+util = {
+  const rotulo = (v) => {
+    const s = String(v).replaceAll("_", " ");
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  const agrupar = (rows, keyFn) => {
+    const m = new Map();
+    for (const r of rows) {
+      const k = keyFn(r);
+      const a = m.get(k);
+      if (a) a.push(r); else m.set(k, [r]);
+    }
+    return m;
+  };
+  const resumo = (rows) => {
+    let sin = 0, ind = 0, pre = 0;
+    for (const r of rows) {
+      sin += r.acionou_sinistro;
+      ind += r.valor_indenizacao;
+      pre += r.valor_premio;
+    }
+    const n = rows.length;
+    return {
+      n, sinistros: sin, ind, pre,
+      freq: n ? sin / n : NaN,
+      sinistralidade: pre ? ind / pre : NaN,
+      severidade: sin ? ind / sin : NaN,
+      premio_medio: n ? pre / n : NaN
+    };
+  };
+  const tabela = (rows, keyFn, ordem = null) => {
+    const m = agrupar(rows, keyFn);
+    const chaves = ordem ? ordem.filter((k) => m.has(k)) : [...m.keys()];
+    return chaves.map((k) => ({grupo: k, ...resumo(m.get(k))}));
+  };
+  return {rotulo, agrupar, resumo, tabela};
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+ordemIdade = ["18–24", "25–34", "35–44", "45–54", "55–64", "65+"]
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+ordemKm = ["até 5 mil", "5–10 mil", "10–15 mil", "15–20 mil", "20–30 mil", "30 mil+"]
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+ordemHist = ["0", "1", "2", "3+"]
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+ordemMultas = ["0", "1", "2", "3", "4+"]
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+data = raw.map((d) => {
+  const dt = d.data_inicio_vigencia instanceof Date ? d.data_inicio_vigencia : new Date(d.data_inicio_vigencia);
+  const ano = dt.getUTCFullYear();
+  const mes = dt.getUTCMonth();
+  const i = d.idade_condutor;
+  const k = d.km_rodados_ano;
+  const h = d.num_sinistros_5a;
+  const m = d.num_multas_3a;
+  return {
+    ...d,
+    ano,
+    mes_ts: Date.UTC(ano, mes, 1),
+    faixa_idade: i <= 24 ? "18–24" : i <= 34 ? "25–34" : i <= 44 ? "35–44" : i <= 54 ? "45–54" : i <= 64 ? "55–64" : "65+",
+    faixa_km: k <= 5000 ? "até 5 mil" : k <= 10000 ? "5–10 mil" : k <= 15000 ? "10–15 mil" : k <= 20000 ? "15–20 mil" : k <= 30000 ? "20–30 mil" : "30 mil+",
+    sinistros_hist: h >= 3 ? "3+" : String(h),
+    multas: m >= 4 ? "4+" : String(m)
+  };
+})
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+ufs = [...new Set(data.map((d) => d.uf))].sort()
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+dimensoes = {
+  return {
+    "Faixa etária do condutor": {campo: "faixa_idade", ordem: ordemIdade},
+    "Local de pernoite": {campo: "local_pernoite", ordem: null},
+    "Uso do veículo": {campo: "faixa_uso_veiculo", ordem: null},
+    "Categoria do veículo": {campo: "categoria_veiculo", ordem: null},
+    "Km rodados por ano": {campo: "faixa_km", ordem: ordemKm},
+    "Sinistros nos últimos 5 anos": {campo: "sinistros_hist", ordem: ordemHist},
+    "Multas nos últimos 3 anos": {campo: "multas", ordem: ordemMultas},
+    "UF": {campo: "uf", ordem: null}
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+metricas = {
+  return {
+    "Sinistralidade": {chave: "sinistralidade", pct: true, ref: 1},
+    "Frequência de sinistro": {chave: "freq", pct: true, ref: null},
+    "Severidade média (R$)": {chave: "severidade", pct: false, ref: null},
+    "Prêmio médio (R$)": {chave: "premio_medio", pct: false, ref: null}
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+dimsSemUF = Object.keys(dimensoes).filter((k) => k !== "UF")
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+resp = (render, invalidation) => {
+  const el = html`<div style="width:100%"></div>`;
+  let ultimo = 0;
+  const ro = new ResizeObserver((entries) => {
+    const w = Math.floor(entries[0].contentRect.width);
+    if (w > 0 && w !== ultimo) {
+      ultimo = w;
+      el.replaceChildren(render(w));
+    }
+  });
+  ro.observe(el);
+  invalidation.then(() => ro.disconnect());
+  return el;
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+charts = {
+  const estilo = {background: "transparent", color: tema.tinta, fontSize: "12px"};
+  const fmtEixo = (pct) => pct
+    ? (d) => `${Math.round(d * 100)}%`
+    : (d) => d.toLocaleString("pt-BR", {notation: "compact", maximumFractionDigits: 1});
+  const fmtValor = (pct) => pct ? fmt.pct : fmt.brl;
+
+  function barrasH(tab, {chave, pct, ref = null, ordem = null, w, destaqueFn = null, legenda = null}) {
+    const itens = tab
+      .filter((t) => Number.isFinite(t[chave]))
+      .map((t) => ({...t, rot: util.rotulo(t.grupo)}));
+    const dominio = ordem
+      ? ordem.map(util.rotulo)
+      : [...itens].sort((a, b) => b[chave] - a[chave]).map((t) => t.rot);
+    const maxV = Math.max(0, ...itens.map((t) => t[chave]), ref ?? 0);
+    const maxLabel = Math.max(4, ...dominio.map((s) => s.length));
+    const f = fmtValor(pct);
+    return Plot.plot({
+      width: w,
+      height: Math.max(180, itens.length * 28 + 50),
+      marginLeft: Math.min(190, 14 + maxLabel * 7),
+      marginRight: 70,
+      style: estilo,
+      caption: legenda,
+      x: {grid: true, label: null, domain: [0, maxV * 1.12 || 1], tickFormat: fmtEixo(pct)},
+      y: {label: null, domain: dominio},
+      marks: [
+        Plot.barX(itens, {
+          y: "rot",
+          x: chave,
+          fill: (d) => destaqueFn && destaqueFn(d) ? tema.azulClaro : tema.azul,
+          insetTop: 2,
+          insetBottom: 2,
+          rx: 3,
+          tip: true,
+          title: (d) => `${d.rot}\nApólices: ${fmt.int(d.n)}\nFrequência: ${fmt.pct(d.freq)}\nSinistralidade: ${fmt.pct(d.sinistralidade)}\nSeveridade média: ${fmt.brl(d.severidade)}\nPrêmio médio: ${fmt.brl(d.premio_medio)}`
+        }),
+        Plot.text(itens, {y: "rot", x: chave, text: (d) => f(d[chave]), dx: 6, textAnchor: "start"}),
+        ref != null ? Plot.ruleX([ref], {stroke: tema.tinta2, strokeDasharray: "4 3"}) : null,
+        Plot.ruleX([0])
+      ]
+    });
+  }
+
+  function linhaMensal(rows, w) {
+    const tab = util.tabela(rows, (r) => r.mes_ts)
+      .sort((a, b) => a.grupo - b.grupo)
+      .map((t) => ({...t, data: new Date(t.grupo)}));
+    const maxV = Math.max(1.1, ...tab.map((t) => t.sinistralidade || 0)) * 1.05;
+    return Plot.plot({
+      width: w,
+      height: 300,
+      marginRight: 24,
+      style: estilo,
+      caption: "Linha tracejada = 100% (indenizações iguais aos prêmios).",
+      x: {type: "utc", label: null, ticks: tab.map((t) => t.data).filter((d, i) => i % 6 === 0), tickFormat: (d) => ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][d.getUTCMonth()] + "/" + String(d.getUTCFullYear()).slice(2)},
+      y: {grid: true, label: null, domain: [0, maxV], tickFormat: (d) => `${Math.round(d * 100)}%`},
+      marks: [
+        Plot.ruleY([1], {stroke: tema.tinta2, strokeDasharray: "4 3"}),
+        Plot.ruleY([0]),
+        Plot.line(tab, {x: "data", y: "sinistralidade", stroke: tema.azul, strokeWidth: 2}),
+        Plot.dot(tab, {x: "data", y: "sinistralidade", fill: tema.azul, r: 3}),
+        Plot.tip(tab, Plot.pointerX({
+          x: "data",
+          y: "sinistralidade",
+          title: (d) => `${d.data.toLocaleDateString("pt-BR", {month: "long", year: "numeric", timeZone: "UTC"})}\nApólices: ${fmt.int(d.n)}\nSinistralidade: ${fmt.pct(d.sinistralidade)}\nFrequência: ${fmt.pct(d.freq)}`
+        }))
+      ]
+    });
+  }
+
+  function heat(rows, {x, y, ordemX, ordemY, valor, w}) {
+    const m = util.agrupar(rows, (r) => r[x] + "|" + r[y]);
+    const cel = [];
+    for (const ox of ordemX) {
+      for (const oy of ordemY) {
+        const g = m.get(ox + "|" + oy);
+        if (g && g.length) {
+          const s = util.resumo(g);
+          cel.push({x: ox, y: util.rotulo(oy), v: valor(s), n: s.n, freq: s.freq, sin: s.sinistralidade});
+        }
+      }
+    }
+    const vals = cel.map((c) => c.v).filter(Number.isFinite);
+    const lo = vals.length ? Math.min(...vals) : 0;
+    const hi = vals.length ? Math.max(...vals) : 1;
+    const escuro = (d) => (d.v - lo) / ((hi - lo) || 1) > 0.55;
+    return Plot.plot({
+      width: w,
+      height: ordemY.length * 52 + 60,
+      marginLeft: 125,
+      style: estilo,
+      padding: 0,
+      x: {label: null, domain: ordemX},
+      y: {label: null, domain: ordemY.map(util.rotulo)},
+      color: {type: "linear", domain: [lo, hi], range: tema.seq, interpolate: "rgb"},
+      marks: [
+        Plot.cell(cel, {
+          x: "x", y: "y", fill: "v", inset: 1.5, rx: 4, tip: true,
+          title: (d) => `${d.x} · ${d.y}\nApólices: ${fmt.int(d.n)}\nFrequência: ${fmt.pct(d.freq)}\nSinistralidade: ${fmt.pct(d.sin)}`
+        }),
+        Plot.text(cel, {
+          x: "x", y: "y", text: (d) => fmt.pct(d.v),
+          fill: (d) => escuro(d) ? "#ffffff" : tema.tinta, fontWeight: 600
+        })
+      ]
+    });
+  }
+
+  function severidade(rows, w) {
+    const m = util.agrupar(rows.filter((r) => r.acionou_sinistro === 1), (r) => r.categoria_veiculo);
+    const itens = [...m].map(([k, g]) => {
+      const v = g.map((r) => r.valor_indenizacao).sort((a, b) => a - b);
+      const med = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+      const media = v.reduce((s, x) => s + x, 0) / v.length;
+      return {rot: util.rotulo(k), media, mediana: med, n: v.length};
+    }).sort((a, b) => b.media - a.media);
+    const maxV = Math.max(1, ...itens.map((t) => t.media));
+    return Plot.plot({
+      width: w,
+      height: Math.max(160, itens.length * 44 + 50),
+      marginLeft: 80,
+      marginRight: 80,
+      style: estilo,
+      caption: "Barra = média; traço escuro = mediana (apenas apólices com sinistro indenizado).",
+      x: {grid: true, label: null, domain: [0, maxV * 1.15], tickFormat: fmtEixo(false)},
+      y: {label: null, domain: itens.map((t) => t.rot)},
+      marks: [
+        Plot.barX(itens, {
+          y: "rot", x: "media", fill: tema.azul, insetTop: 4, insetBottom: 4, rx: 3, tip: true,
+          title: (d) => `${d.rot}\nSinistros: ${fmt.int(d.n)}\nMédia: ${fmt.brl(d.media)}\nMediana: ${fmt.brl(d.mediana)}`
+        }),
+        Plot.tickX(itens, {y: "rot", x: "mediana", stroke: tema.tinta, strokeWidth: 2.5, insetTop: 2, insetBottom: 2}),
+        Plot.text(itens, {y: "rot", x: "media", text: (d) => fmt.brl(d.media), dx: 6, textAnchor: "start"}),
+        Plot.ruleX([0])
+      ]
+    });
+  }
+
+  return {barrasH, linhaMensal, heat, severidade};
+}
+```
+
+# {.sidebar}
+
+```{ojs}
+//| echo: false
+viewof f_ano = Inputs.select(["Todos", 2022, 2023, 2024], {label: "Ano de início da vigência", format: (x) => String(x)})
+```
+
+```{ojs}
+//| echo: false
+viewof f_uf = Inputs.select(["Todas", ...ufs], {label: "UF"})
+```
+
+```{ojs}
+//| echo: false
+viewof f_cat = Inputs.select(["Todas", "hatch", "sedan", "suv", "picape"], {label: "Categoria do veículo", format: (x) => x === "Todas" ? x : util.rotulo(x)})
+```
+
+```{ojs}
+//| echo: false
+viewof f_uso = Inputs.select(["Todos", "lazer", "particular", "trabalho", "comercial"], {label: "Uso do veículo", format: (x) => x === "Todos" ? x : util.rotulo(x)})
+```
+
+```{ojs}
+//| echo: false
+viewof f_pern = Inputs.select(["Todos", "garagem_fechada", "garagem_aberta", "estacionamento", "rua"], {label: "Local de pernoite", format: (x) => x === "Todos" ? x : util.rotulo(x)})
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+dados = data.filter((d) =>
+  (f_ano === "Todos" || d.ano === f_ano) &&
+  (f_uf === "Todas" || d.uf === f_uf) &&
+  (f_cat === "Todas" || d.categoria_veiculo === f_cat) &&
+  (f_uso === "Todos" || d.faixa_uso_veiculo === f_uso) &&
+  (f_pern === "Todos" || d.local_pernoite === f_pern)
+)
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+base = util.resumo(data)
+```
+
+```{ojs}
+//| echo: false
+html`<div class="sidebar-count">${fmt.int(dados.length)} de ${fmt.int(data.length)} apólices selecionadas</div>`
+```
+
+# Visão geral
+
+## Row {height=170px}
+
+```{ojs}
+//| echo: false
+//| padding: 0
+kpis = {
+  const r = util.resumo(dados);
+  const filtrado = dados.length !== data.length;
+  const tile = (rotulo, valor, sub, hero = false) => html`<div class="kpi ${hero ? "kpi-hero" : ""}">
+    <div class="kpi-l">${rotulo}</div>
+    <div class="kpi-v">${valor}</div>
+    <div class="kpi-s">${sub}</div>
+  </div>`;
+  return html`<div class="kpis">${[
+    tile("Sinistralidade", fmt.pct(r.sinistralidade), filtrado ? `carteira: ${fmt.pct(base.sinistralidade)}` : "indenizações ÷ prêmios", true),
+    tile("Frequência de sinistro", fmt.pct(r.freq), `${fmt.int(r.sinistros)} sinistros indenizados`),
+    tile("Severidade média", fmt.brl(r.severidade), "indenização por sinistro"),
+    tile("Prêmios emitidos", fmt.brlc(r.pre), `prêmio médio ${fmt.brl(r.premio_medio)}`),
+    tile("Indenizações pagas", fmt.brlc(r.ind), filtrado ? `carteira: ${fmt.brlc(base.ind)}` : "total na carteira"),
+    tile("Apólices", fmt.int(r.n), filtrado ? `${fmt.pct(r.n / base.n)} da carteira` : "amostra da carteira")
+  ]}</div>`;
+}
+```
+
+## Row {height=400px}
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Sinistralidade por mês de início da vigência"
+resp((w) => charts.linhaMensal(dados, w), invalidation)
+```
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Severidade por categoria do veículo"
+resp((w) => charts.severidade(dados, w), invalidation)
+```
+
+## Row {height=980px}
+
+### {width=50%}
+
+::: {.card title="Explorar por grupo"}
+
+```{ojs}
+//| echo: false
+viewof sel = Inputs.form({
+  dim: Inputs.select(Object.keys(dimensoes), {label: "Agrupar por", value: "Uso do veículo"}),
+  met: Inputs.select(Object.keys(metricas), {label: "Métrica"})
+}, {
+  template: (inputs) => html`<div style="display:flex;gap:16px;flex-wrap:wrap">${Object.values(inputs)}</div>`
+})
+```
+
+```{ojs}
+//| echo: false
+resp((w) => {
+  const d = dimensoes[sel.dim];
+  const m = metricas[sel.met];
+  const tab = util.tabela(dados, (r) => r[d.campo], d.ordem);
+  return charts.barrasH(tab, {
+    chave: m.chave, pct: m.pct, ref: m.ref, ordem: d.ordem, w,
+    legenda: m.ref != null ? "Linha tracejada = 100% (indenizações iguais aos prêmios)." : null
+  });
+}, invalidation)
+```
+
+:::
+
+### {width=50%}
+
+::: {.card title="Sinistralidade por UF"}
+
+Cor clara: menos de 500 apólices na UF, estimativa menos estável.
+
+```{ojs}
+//| echo: false
+resp((w) => {
+  const tab = util.tabela(dados, (r) => r.uf);
+  return charts.barrasH(tab, {
+    chave: "sinistralidade", pct: true, ref: 1, w,
+    destaqueFn: (d) => d.n < 500
+  });
+}, invalidation)
+```
+
+:::
+
+# Perfil de risco
+
+## Row {height=340px}
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Frequência de sinistro: faixa etária × uso do veículo"
+resp((w) => charts.heat(dados, {
+  x: "faixa_idade", y: "faixa_uso_veiculo",
+  ordemX: ordemIdade, ordemY: ["lazer", "particular", "trabalho", "comercial"],
+  valor: (s) => s.freq, w
+}), invalidation)
+```
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Sinistralidade: faixa etária × local de pernoite"
+resp((w) => charts.heat(dados, {
+  x: "faixa_idade", y: "local_pernoite",
+  ordemX: ordemIdade, ordemY: ["garagem_fechada", "garagem_aberta", "estacionamento", "rua"],
+  valor: (s) => s.sinistralidade, w
+}), invalidation)
+```
+
+## Row {height=340px}
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Frequência de sinistro por km rodados por ano"
+resp((w) => charts.barrasH(
+  util.tabela(dados, (r) => r.faixa_km, ordemKm),
+  {chave: "freq", pct: true, ordem: ordemKm, w}
+), invalidation)
+```
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Frequência de sinistro por histórico de sinistros (5 anos)"
+resp((w) => charts.barrasH(
+  util.tabela(dados, (r) => r.sinistros_hist, ordemHist),
+  {chave: "freq", pct: true, ordem: ordemHist, w}
+), invalidation)
+```
+
+# Prêmio × risco
+
+## Row {height=80px}
+
+```{ojs}
+//| echo: false
+//| padding: 8
+viewof dimP = Inputs.select(dimsSemUF, {label: "Comparar prêmio e risco por", value: "Sinistros nos últimos 5 anos", width: 560})
+```
+
+## Row {height=130px}
+
+```{ojs}
+//| echo: false
+//| title: "Leitura"
+leitura = {
+  const d = dimensoes[dimP];
+  const tab = util.tabela(dados, (r) => r[d.campo], d.ordem).filter((t) => t.n >= 30);
+  if (tab.length < 2) return html`<p class="leitura">Poucos dados para comparar grupos com os filtros atuais.</p>`;
+  const porFreq = [...tab].sort((a, b) => a.freq - b.freq);
+  const porPremio = [...tab].sort((a, b) => a.premio_medio - b.premio_medio);
+  const fLo = porFreq[0], fHi = porFreq.at(-1);
+  const pLo = porPremio[0], pHi = porPremio.at(-1);
+  const rf = fHi.freq / fLo.freq;
+  const rp = pHi.premio_medio / pLo.premio_medio;
+  const nota = rf >= 2 && rp < 1.25
+    ? "O prêmio médio quase não varia entre os grupos, embora o risco varie bastante."
+    : rp >= rf * 0.7
+      ? "O prêmio médio acompanha, ao menos em parte, a diferença de risco."
+      : "";
+  return html`<p class="leitura">Em <strong>${dimP.toLowerCase()}</strong>, a frequência de sinistro vai de <strong>${fmt.pct(fLo.freq)}</strong> (${util.rotulo(fLo.grupo)}) a <strong>${fmt.pct(fHi.freq)}</strong> (${util.rotulo(fHi.grupo)}), ${fmt.vezes(rf)} maior. O prêmio médio vai de <strong>${fmt.brl(pLo.premio_medio)}</strong> (${util.rotulo(pLo.grupo)}) a <strong>${fmt.brl(pHi.premio_medio)}</strong> (${util.rotulo(pHi.grupo)}), ${fmt.vezes(rp)}. ${nota}</p>`;
+}
+```
+
+## Row {height=340px}
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Frequência de sinistro"
+resp((w) => {
+  const d = dimensoes[dimP];
+  const tab = util.tabela(dados, (r) => r[d.campo], d.ordem);
+  const ordem = d.ordem ?? [...tab].sort((a, b) => b.freq - a.freq).map((t) => t.grupo);
+  return charts.barrasH(tab, {chave: "freq", pct: true, ordem, w});
+}, invalidation)
+```
+
+### {width=50%}
+
+```{ojs}
+//| echo: false
+//| title: "Prêmio médio (R$)"
+resp((w) => {
+  const d = dimensoes[dimP];
+  const tab = util.tabela(dados, (r) => r[d.campo], d.ordem);
+  const ordem = d.ordem ?? [...tab].sort((a, b) => b.freq - a.freq).map((t) => t.grupo);
+  return charts.barrasH(tab, {chave: "premio_medio", pct: false, ordem, w});
+}, invalidation)
+```
+
+# Dados
+
+## Row {height=560px}
+
+::: {.card title="Resumo por grupo"}
+
+```{ojs}
+//| echo: false
+viewof dimT = Inputs.select(Object.keys(dimensoes), {label: "Agrupar por", value: "Categoria do veículo"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const d = dimensoes[dimT];
+  const tab = util.tabela(dados, (r) => r[d.campo], d.ordem).map((t) => ({
+    Grupo: util.rotulo(t.grupo),
+    Apólices: t.n,
+    Sinistros: t.sinistros,
+    Frequência: t.freq,
+    Sinistralidade: t.sinistralidade,
+    "Severidade média": t.severidade,
+    "Prêmio médio": t.premio_medio
+  }));
+  return Inputs.table(tab, {
+    format: {
+      Apólices: fmt.int,
+      Sinistros: fmt.int,
+      Frequência: fmt.pct,
+      Sinistralidade: fmt.pct,
+      "Severidade média": fmt.brl,
+      "Prêmio médio": fmt.brl
+    },
+    rows: 12
+  });
+}
+```
+
+:::
+
+## Row {height=620px}
+
+```{ojs}
+//| echo: false
+//| title: "Apólices (primeiras 300 do filtro atual)"
+Inputs.table(dados.slice(0, 300), {
+  columns: ["id_apolice", "data_inicio_vigencia", "uf", "categoria_veiculo", "local_pernoite", "faixa_uso_veiculo", "idade_condutor", "tempo_habilitacao_anos", "km_rodados_ano", "num_sinistros_5a", "num_multas_3a", "idade_veiculo_anos", "valor_veiculo", "potencia_motor_cv", "valor_premio", "acionou_sinistro", "valor_indenizacao"],
+  format: {
+    data_inicio_vigencia: (d) => d.toISOString().slice(0, 10),
+    valor_veiculo: fmt.brl,
+    valor_premio: fmt.brl,
+    valor_indenizacao: fmt.brl
+  },
+  rows: 15
+})
+```
+
+# Sobre
+
+## Row
+
+::: {.card title="Sobre os dados e as métricas"}
+**Fonte.** `sinistro_auto.csv`: 50.000 apólices anuais de seguro de automóvel de uma seguradora (amostra da carteira), com início de vigência entre 01/01/2022 e 31/12/2024, e 17 colunas. Cada linha indica se houve sinistro indenizado na vigência e o valor pago.
+
+**Métricas.**
+
+- **Frequência de sinistro:** proporção de apólices com sinistro indenizado (`acionou_sinistro = 1`).
+- **Severidade média:** soma das indenizações ÷ número de sinistros indenizados.
+- **Sinistralidade:** soma das indenizações ÷ soma dos prêmios. Acima de 100%, a carteira (ou o grupo) pagou mais em indenizações do que arrecadou em prêmios.
+- **Prêmio médio:** média de `valor_premio` por apólice.
+
+**Pré-processamento (via Observable JS).** A base não foi alterada. Foram criados, no navegador: ano e mês de início da vigência, faixas de idade do condutor, faixas de quilometragem anual e categorias agrupadas de sinistros (0, 1, 2, 3+) e multas (0 a 4+).
+
+**Cuidados de leitura.** Os gráficos mostram associações, não causas. Grupos com poucas apólices (como UFs pequenas) oscilam mais e aparecem em cor clara no gráfico por UF. A sinistralidade mensal é calculada pelo mês de início da vigência da apólice.
+:::

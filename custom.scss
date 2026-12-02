@@ -1,0 +1,63 @@
+/*-- scss:defaults --*/
+$primary: #257de0;
+$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", sans-serif;
+$navbar-bg: #191919;
+$navbar-fg: #efefef;
+$body-bg: #f9f9f9;
+$body-color: #191919;
+
+/*-- scss:rules --*/
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  padding: 4px;
+}
+
+.kpi {
+  background: #ffffff;
+  border: 1px solid rgba(11, 11, 11, 0.10);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.kpi-l {
+  font-size: 0.8rem;
+  color: #666666;
+}
+
+.kpi-v {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #191919;
+}
+
+.kpi-s {
+  font-size: 0.75rem;
+  color: #666666;
+}
+
+.kpi-hero {
+  border-left: 4px solid #257de0;
+}
+
+.kpi-hero .kpi-v {
+  font-size: 2.2rem;
+}
+
+.leitura {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #191919;
+  padding: 4px 8px;
+}
+
+.sidebar-count {
+  font-size: 0.8rem;
+  color: #666666;
+}
+
+.bslib-card > .card-body {
+  flex: 0 0 auto !important;
+}
