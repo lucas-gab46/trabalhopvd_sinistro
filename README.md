@@ -211,5 +211,6 @@ quarto render
 
 - [Quarto](https://quarto.org/) (Dashboards)
 - Observable JS (`{ojs}`) para filtros, agregações e gráficos interativos
-- [Observable Plot](https://observablehq.com/plot/) e Observable Inputs
+- [Observable Plot](https://observablehq.com/plot/) e
+ Observable Inputs
 - GitHub Pages para publicação
