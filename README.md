@@ -1,6 +1,6 @@
 # Sinistros em Seguro de Automóvel
 
-Dashboard interativa feita com o **Quarto CLI** (Quarto Dashboards + Observable JS + Observable Plot) para analisar frequência, severidade e sinistralidade de uma carteira de seguro de automóvel.
+Dashboard interativa feita com o **Quarto CLI** (Quarto Dashboards + Observable JS + Observable Plot) para analisar frequência, sceveridade e sinistralidade de uma carteira de seguro de automóvel.
 
 - 🔗 **Dashboard publicada:** https://github.com/lucas-gab46/trabalhopvd_sinistro
 - 💻 **Repositório:** https://github.com/lucas-gab46/trabalhopvd_sinistro

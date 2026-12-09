@@ -187,22 +187,42 @@ metricas = {
 //| output: false
 dimsSemUF = Object.keys(dimensoes).filter((k) => k !== "UF")
 ```
-
 ```{ojs}
 //| echo: false
 //| output: false
 resp = (render, invalidation) => {
-  const el = html`<div style="width:100%"></div>`;
-  let ultimo = 0;
-  const ro = new ResizeObserver((entries) => {
-    const w = Math.floor(entries[0].contentRect.width);
-    if (w > 0 && w !== ultimo) {
-      ultimo = w;
-      el.replaceChildren(render(w));
+  const el = html`<div style="width:100%;min-width:0;max-width:100%;contain:inline-size"></div>`;
+  const medidor = html`<div aria-hidden="true" style="width:100%;height:0"></div>`;
+  const grafico = html`<div style="min-width:0;max-width:100%"></div>`;
+  el.append(medidor, grafico);
+
+  let larguraRenderizada = 0;
+  let quadro = null;
+
+  const ro = new ResizeObserver(([entrada]) => {
+    const largura = Math.floor(entrada.contentRect.width);
+
+    if (quadro !== null) {
+      cancelAnimationFrame(quadro);
+      quadro = null;
     }
+
+    if (largura <= 0 || largura === larguraRenderizada) return;
+
+    quadro = requestAnimationFrame(() => {
+      quadro = null;
+      grafico.replaceChildren(render(largura));
+      larguraRenderizada = largura;
+    });
   });
-  ro.observe(el);
-  invalidation.then(() => ro.disconnect());
+
+  ro.observe(medidor);
+
+  invalidation.then(() => {
+    ro.disconnect();
+    if (quadro !== null) cancelAnimationFrame(quadro);
+  });
+
   return el;
 }
 ```
